@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>lights-out-hook</AssemblyName>
+    <AssemblyTitle>Lights Out hook</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Core\*.cs" LinkBase="Core" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

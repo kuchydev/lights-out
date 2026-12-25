@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>LightsOut</AssemblyName>
+    <AssemblyTitle>Lights Out</AssemblyTitle>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Core\*.cs" LinkBase="Core" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <!-- The hook program is built first and carried inside the app, so there is one file to download. -->
+    <ProjectReference Include="..\Hook\Hook.csproj" ReferenceOutputAssembly="false" />
+    <EmbeddedResource Include="..\Hook\bin\$(Configuration)\net48\lights-out-hook.exe" LogicalName="hook.exe" />
+  </ItemGroup>
+</Project>

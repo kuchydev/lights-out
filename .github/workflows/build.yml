@@ -1,0 +1,63 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: |
+          dotnet build src/App/App.csproj -c Release
+          dotnet build tests/Tests.csproj -c Release
+
+      - name: Test
+        run: tests/bin/Release/net48/tests.exe src/Hook/bin/Release/net48/lights-out-hook.exe
+
+      - name: Take screenshots
+        shell: pwsh
+        run: |
+          $env:LIGHTS_OUT_HOME = "$pwd/demo/home"
+          $env:CLAUDE_CONFIG_DIR = "$pwd/demo/claude"
+          $env:CODEX_HOME = "$pwd/demo/codex"
+          New-Item -ItemType Directory -Force demo/home/state, demo/claude, demo/codex | Out-Null
+          '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"lights-out-hook"}]}]}}' | Set-Content demo/claude/settings.json, demo/codex/hooks.json
+          "Busy`nC:\work\online-shop" | Set-Content demo/home/state/claude-1.txt
+          "Busy`nC:\work\telegram-bot" | Set-Content demo/home/state/codex-2.txt
+          "Done`nC:\work\landing-page" | Set-Content demo/home/state/claude-3.txt
+          foreach ($lang in "en", "ru") {
+            $p = Start-Process src/App/bin/Release/net48/LightsOut.exe "--$lang --screenshot screenshots/$lang" -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "The app did not finish" }
+            if ($p.ExitCode -ne 0) { throw "The app failed with $($p.ExitCode)" }
+          }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LightsOut
+          path: |
+            src/App/bin/Release/net48/LightsOut.exe
+            screenshots
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "src/App/bin/Release/net48/LightsOut.exe"
+          (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + "  LightsOut.exe" | Set-Content LightsOut.exe.sha256
+          # The release may already exist if the tag was made on the Releases page.
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:GITHUB_REF_NAME --title "Lights Out $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          }
+          gh release upload $env:GITHUB_REF_NAME $exe LightsOut.exe.sha256 --clobber
